@@ -1,0 +1,15 @@
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Virtual environment
+lab/
+.venv/
+venv/
+
+# Private information
+.streamlit/secrets.toml
+
+# System files
+.DS_Store
