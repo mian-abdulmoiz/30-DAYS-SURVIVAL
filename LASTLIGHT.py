@@ -19,6 +19,9 @@ clock = pygame.time.Clock()
 font = pygame.font.SysFont("arial", 28)
 big_font = pygame.font.SysFont("arial", 70)
 
+day_title_font = pygame.font.SysFont("arial", 25, bold=True)
+day_small_font = pygame.font.SysFont("arial", 13)
+
 # ---------- LASTLIGHT Static Startup Image ----------
 loading_image = pygame.image.load("images/loading_screen.png").convert()
 loading_image = pygame.transform.smoothscale(loading_image, (WIDTH, HEIGHT))
@@ -400,33 +403,6 @@ weapon_flash_images = {
 
 muzzle_flash = None
 
-# ---------- Aim Assist Settings ----------
-AIM_ASSIST_SETTINGS = {
-    "Pistol": {
-        "range": 500,
-        "cone": math.radians(9),
-        "strength": 0.55
-    },
-
-    "Shotgun": {
-        "range": 350,
-        "cone": math.radians(7),
-        "strength": 0.45
-    },
-
-    "Assault Rifle": {
-        "range": 550,
-        "cone": math.radians(8),
-        "strength": 0.40
-    },
-
-    "Sniper Rifle": {
-        "range": 650,
-        "cone": math.radians(2),
-        "strength": 0.15
-    }
-}
-
 # ---------- Game state ----------
 day = 1
 day_timer = 0
@@ -530,6 +506,8 @@ def draw_bar(x, y, value, color, label):
 
 
 # ---------- Gun Shooting ----------
+
+# ---------- Gun Shooting ----------
 def shoot_weapon():
     global gun_cooldown, coins, muzzle_flash
 
@@ -542,61 +520,20 @@ def shoot_weapon():
     if ammo["magazine"] <= 0:
         return
 
-    mouse_x, mouse_y = pygame.mouse.get_pos()
+    # Aim in the direction the player is facing
+    directions = {
+        "up": (0, -1),
+        "down": (0, 1),
+        "left": (-1, 0),
+        "right": (1, 0)
+    }
 
-    # Convert mouse position into world coordinates
-    target_x = mouse_x + camera_x
-    target_y = mouse_y + camera_y
-
-    # Aim from the center of the player
-    start_x = player_x + PLAYER_W / 2
-    start_y = player_y + PLAYER_H / 2
-
-    dx = target_x - start_x
-    dy = target_y - start_y
-
-    distance = math.hypot(dx, dy)
-
-    if distance == 0:
-        return
-
+    dx, dy = directions[player_direction]
     angle = math.atan2(dy, dx)
 
-    # ---------- Smart Aim Assist ----------
-    assist = AIM_ASSIST_SETTINGS[equipped_weapon]
-
-    best_zombie = None
-    smallest_angle = assist["cone"]
-
-    for z in zombies:
-
-        zx = z[0] + SIZE / 2
-        zy = z[1] + SIZE / 2
-
-        target_dx = zx - start_x
-        target_dy = zy - start_y
-
-        target_distance = math.hypot(target_dx, target_dy)
-
-        if target_distance == 0 or target_distance > min(
-            weapon["range"],
-            assist["range"]
-        ):
-            continue
-
-        target_angle = math.atan2(target_dy, target_dx)
-
-        angle_difference = math.atan2(
-            math.sin(target_angle - angle),
-            math.cos(target_angle - angle)
-        )
-
-        if abs(angle_difference) < smallest_angle:
-            smallest_angle = abs(angle_difference)
-            best_zombie = (z, angle_difference)
-
-    if best_zombie is not None:
-        angle += best_zombie[1] * assist["strength"]
+    # Player center
+    start_x = player_x + PLAYER_W / 2
+    start_y = player_y + PLAYER_H / 2
 
     # Create muzzle flash
     muzzle_flash = {
@@ -610,8 +547,8 @@ def shoot_weapon():
     ammo["magazine"] -= 1
     gun_cooldown = weapon["fire_rate"]
 
+    # Fire weapon
     for i in range(weapon["pellets"]):
-
         spread_angle = math.radians(
             random.uniform(-weapon["spread"], weapon["spread"])
         )
@@ -629,7 +566,6 @@ def shoot_weapon():
         length_squared = vx * vx + vy * vy
 
         for z in zombies:
-
             zx = z[0] + SIZE / 2
             zy = z[1] + SIZE / 2
 
@@ -659,7 +595,6 @@ def shoot_weapon():
                 best_distance = distance_to_zombie
 
         if best_zombie is not None:
-
             best_zombie[2] -= weapon["damage"]
 
             if best_zombie[2] <= 0:
@@ -670,6 +605,7 @@ def shoot_weapon():
                     random.randint(0, WORLD_W - SIZE),
                     random.randint(0, WORLD_H - SIZE)
                 ))
+
 
 
 # ---------- Weapon Reloading ----------
@@ -770,6 +706,80 @@ def draw_stat(x, y, icon, value, color):
     screen.blit(icon, (x, y))
     text = font.render(f"{int(value)}%", True, color)
     screen.blit(text, (x + ICON + 10, y + 2))
+
+
+def draw_day_panel(day):
+    panel = pygame.Surface((300, 112), pygame.SRCALPHA)
+
+    # Dark glass background
+    pygame.draw.rect(
+        panel,
+        (12, 14, 17, 220),
+        (0, 0, 300, 112),
+        border_radius=12
+    )
+
+    # Gold border
+    pygame.draw.rect(
+        panel,
+        (197, 155, 56, 230),
+        (0, 0, 300, 112),
+        2,
+        border_radius=12
+    )
+
+    # Panel heading
+    heading_font = pygame.font.SysFont("arial", 16, bold=True)
+    heading = heading_font.render(
+        "SURVIVAL STATUS",
+        True,
+        (190, 190, 190)
+    )
+    panel.blit(heading, (15, 10))
+
+    # Current day
+    day_font = pygame.font.SysFont("arial", 30, bold=True)
+    day_text = day_font.render(
+        f"DAY {day:02d}",
+        True,
+        (230, 190, 95)
+    )
+    panel.blit(day_text, (15, 32))
+
+    total_text = font.render("/ 30", True, (220, 220, 220))
+    panel.blit(total_text, (145, 39))
+
+    # Progress bar
+    progress = day / 30
+
+    pygame.draw.rect(
+        panel,
+        (55, 55, 55),
+        (15, 77, 270, 9),
+        border_radius=5
+    )
+
+    pygame.draw.rect(
+        panel,
+        (197, 155, 56),
+        (15, 77, int(270 * progress), 9),
+        border_radius=5
+    )
+
+    # Remaining days
+    remaining = 30 - day
+    remaining_font = pygame.font.SysFont("arial", 14)
+
+    remaining_text = remaining_font.render(
+        f"{remaining} DAYS REMAINING",
+        True,
+        (190, 190, 190)
+    )
+    panel.blit(remaining_text, (15, 91))
+
+    screen.blit(panel, (20, 270))
+
+
 # ---------- Game loop ----------
 
 is_fullscreen = True
@@ -785,15 +795,7 @@ while running:
         
         if event.type == pygame.QUIT:
             running = False
-        # ---------- Gun Shooting Input ----------
-        if (
-            event.type == pygame.MOUSEBUTTONDOWN
-            and event.button == 1
-            and state == "playing"
-            and not game_over
-            and not won
-        ):
-            shoot_weapon()
+
         # F11: Toggle fullscreen/windowed mode
         if event.type == pygame.KEYDOWN and event.key == pygame.K_F11:
 
@@ -968,16 +970,13 @@ while running:
 
                 is_reloading = False
                 reload_timer = 0
-                        # ---------- Automatic Assault Rifle ----------
-        if (
-            equipped_weapon == "Assault Rifle"
-            and pygame.mouse.get_pressed()[0]
-            and not is_reloading
-            and not game_over
-            and not won
-        ):
-            shoot_weapon()    
+
+        # ---------- Keyboard Shooting (Hold J) ----------
         keys = pygame.key.get_pressed()
+
+        if keys[pygame.K_j] and not is_reloading:
+            shoot_weapon()
+
         move_x = 0
         move_y = 0
         if keys[pygame.K_LEFT] or keys[pygame.K_a]:
@@ -1311,6 +1310,88 @@ while running:
     fuel_color = (220, 50, 50) if flame_locked else (255, 150, 40)
     fuel_text = font.render(f"Fuel: {int(flame_fuel)}%", True, fuel_color)
     screen.blit(fuel_text, (20, 155))
+
+        # ---------- Transparent Survival Status Card ----------
+    card_x = 18
+    card_y = 268
+    card_w = 200
+    card_h = 65
+
+    # Transparent card background
+    day_card = pygame.Surface(
+        (card_w, card_h),
+        pygame.SRCALPHA
+    )
+    day_card.fill((8, 10, 12, 105))
+
+    # Gold rounded border
+    pygame.draw.rect(
+        day_card,
+        (197, 155, 56, 220),
+        (0, 0, card_w, card_h),
+        2,
+        border_radius=13
+    )
+
+    screen.blit(day_card, (card_x, card_y))
+
+    # Small heading
+    status_text = day_small_font.render(
+        "SURVIVAL STATUS",
+        True,
+        (205, 205, 205)
+    )
+    screen.blit(status_text, (card_x + 14, card_y + 10))
+
+    # Current day
+    day_text = day_title_font.render(
+        f"DAY {day:02d}",
+        True,
+        (230, 190, 85)
+    )
+    screen.blit(day_text, (card_x + 14, card_y + 32))
+
+    # Total days
+    total_text = day_title_font.render(
+        "/ 30",
+        True,
+        (225, 225, 225)
+    )
+    screen.blit(total_text, (card_x + 145, card_y + 32))
+
+    # Progress bar background
+    bar_x = card_x + 14
+    bar_y = card_y + 77
+    bar_w = card_w - 28
+    bar_h = 8
+
+    pygame.draw.rect(
+        screen,
+        (65, 65, 65),
+        (bar_x, bar_y, bar_w, bar_h),
+        border_radius=5
+    )
+
+    # Progress bar fill
+    progress = min(day / 30, 1)
+
+    pygame.draw.rect(
+        screen,
+        (197, 155, 56),
+        (bar_x, bar_y, int(bar_w * progress), bar_h),
+        border_radius=5
+    )
+
+    # Days remaining
+    remaining_text = day_small_font.render(
+        f"{30 - day} DAYS REMAINING",
+        True,
+        (190, 190, 190)
+    )
+    screen.blit(
+        remaining_text,
+        (card_x + 14, card_y + 91)
+    )
 
     # ---------- Weapon Ammo Display ----------
     current_ammo = weapon_ammo[equipped_weapon]
