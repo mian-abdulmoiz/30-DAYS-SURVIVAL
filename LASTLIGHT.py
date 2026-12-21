@@ -400,6 +400,33 @@ weapon_flash_images = {
 
 muzzle_flash = None
 
+# ---------- Aim Assist Settings ----------
+AIM_ASSIST_SETTINGS = {
+    "Pistol": {
+        "range": 500,
+        "cone": math.radians(9),
+        "strength": 0.55
+    },
+
+    "Shotgun": {
+        "range": 350,
+        "cone": math.radians(7),
+        "strength": 0.45
+    },
+
+    "Assault Rifle": {
+        "range": 550,
+        "cone": math.radians(8),
+        "strength": 0.40
+    },
+
+    "Sniper Rifle": {
+        "range": 650,
+        "cone": math.radians(2),
+        "strength": 0.15
+    }
+}
+
 # ---------- Game state ----------
 day = 1
 day_timer = 0
@@ -535,11 +562,48 @@ def shoot_weapon():
 
     angle = math.atan2(dy, dx)
 
+    # ---------- Smart Aim Assist ----------
+    assist = AIM_ASSIST_SETTINGS[equipped_weapon]
+
+    best_zombie = None
+    smallest_angle = assist["cone"]
+
+    for z in zombies:
+
+        zx = z[0] + SIZE / 2
+        zy = z[1] + SIZE / 2
+
+        target_dx = zx - start_x
+        target_dy = zy - start_y
+
+        target_distance = math.hypot(target_dx, target_dy)
+
+        if target_distance == 0 or target_distance > min(
+            weapon["range"],
+            assist["range"]
+        ):
+            continue
+
+        target_angle = math.atan2(target_dy, target_dx)
+
+        angle_difference = math.atan2(
+            math.sin(target_angle - angle),
+            math.cos(target_angle - angle)
+        )
+
+        if abs(angle_difference) < smallest_angle:
+            smallest_angle = abs(angle_difference)
+            best_zombie = (z, angle_difference)
+
+    if best_zombie is not None:
+        angle += best_zombie[1] * assist["strength"]
+
     # Create muzzle flash
     muzzle_flash = {
         "image": weapon_flash_images[equipped_weapon],
         "x": start_x + math.cos(angle) * 38,
         "y": start_y + math.sin(angle) * 38,
+        "angle": angle,
         "timer": 0.10
     }
 
@@ -886,6 +950,7 @@ while running:
 
             if muzzle_flash["timer"] <= 0:
                 muzzle_flash = None
+                
 
         # ---------- Reload Progress ----------
         if is_reloading:
@@ -1218,24 +1283,11 @@ while running:
     # Draw the character on the screen.
     screen.blit(img, (draw_x, draw_y))
 
-        # ---------- Draw Weapon Muzzle Flash ----------
+    # ---------- Draw Weapon Muzzle Flash ----------
     if muzzle_flash is not None:
-
         flash_image = muzzle_flash["image"]
 
-        # Rotate the flash towards the mouse cursor.
-        flash_angle = -math.degrees(
-            math.atan2(
-                math.sin(math.atan2(
-                    pygame.mouse.get_pos()[1] + camera_y - player_y - PLAYER_H / 2,
-                    pygame.mouse.get_pos()[0] + camera_x - player_x - PLAYER_W / 2
-                )),
-                math.cos(math.atan2(
-                    pygame.mouse.get_pos()[1] + camera_y - player_y - PLAYER_H / 2,
-                    pygame.mouse.get_pos()[0] + camera_x - player_x - PLAYER_W / 2
-                ))
-            )
-        )
+        flash_angle = -math.degrees(muzzle_flash["angle"]) + 90
 
         rotated_flash = pygame.transform.rotate(
             flash_image,
@@ -1250,18 +1302,17 @@ while running:
         )
 
         screen.blit(rotated_flash, flash_rect)
-
+            # ---------- Health, Hunger and Thirst HUD ----------
     draw_stat(20, 20, heart_icon, health, (60, 180, 60))
     draw_stat(20, 65, food_icon, hunger, (230, 160, 40))
     draw_stat(20, 110, water_icon, thirst, (60, 140, 230))
-    if flame_locked:
-        fuel_color = (220, 50, 50)
-    else:
-        fuel_color = (255, 150, 40)
+
+    # ---------- Fuel Display ----------
+    fuel_color = (220, 50, 50) if flame_locked else (255, 150, 40)
     fuel_text = font.render(f"Fuel: {int(flame_fuel)}%", True, fuel_color)
     screen.blit(fuel_text, (20, 155))
 
-        # ---------- Weapon Ammo Display ----------
+    # ---------- Weapon Ammo Display ----------
     current_ammo = weapon_ammo[equipped_weapon]
 
     ammo_text = font.render(
@@ -1271,7 +1322,8 @@ while running:
     )
 
     screen.blit(ammo_text, (20, 200))
-        # ---------- Reloading Indicator ----------
+
+    # ---------- Reloading Indicator ----------
     if is_reloading:
         reload_text = font.render(
             "RELOADING...",
@@ -1279,9 +1331,6 @@ while running:
             (255, 180, 50)
         )
         screen.blit(reload_text, (20, 235))
-
-    day_text = font.render(f"Day {day} / 30", True, (230, 230, 230))
-    screen.blit(day_text, (730, 17))
     # mini map
 
     map_w = 180
