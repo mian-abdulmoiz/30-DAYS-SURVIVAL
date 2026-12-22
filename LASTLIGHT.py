@@ -3,6 +3,8 @@ import random
 import math 
 from PIL import Image
 
+from pygame._sdl2.video import Window
+
 pygame.init()
 
 # ---------- Window ----------
@@ -11,9 +13,11 @@ HEIGHT = 768
 
 screen = pygame.display.set_mode(
     (WIDTH, HEIGHT),
-    pygame.FULLSCREEN,
+    pygame.SCALED | pygame.RESIZABLE,
     vsync=1
 )
+pygame.display.toggle_fullscreen()   # start in fullscreen
+
 pygame.display.set_caption("LASTLIGHT")
 clock = pygame.time.Clock()
 font = pygame.font.SysFont("arial", 28)
@@ -274,7 +278,13 @@ food_icon = pygame.transform.smoothscale(pygame.image.load("images/food.png").co
 water_icon = pygame.transform.smoothscale(pygame.image.load("images/water.png").convert_alpha(), (ICON, ICON))
 medkit_icon = pygame.transform.smoothscale(pygame.image.load("images/medkit.png").convert_alpha(), (ICON, ICON))
 
-item_icons = {"food": food_icon, "water": water_icon, "medkit": medkit_icon}
+# Ammo box drawn in code, so no image file is needed
+ammo_icon = pygame.Surface((ICON, ICON), pygame.SRCALPHA)
+pygame.draw.rect(ammo_icon, (75, 95, 55), (2, 8, 32, 26), border_radius=4)
+for bx in (7, 15, 23):
+    pygame.draw.rect(ammo_icon, (230, 190, 70), (bx, 3, 6, 18), border_radius=3)
+
+item_icons = {"food": food_icon, "water": water_icon, "medkit": medkit_icon, "ammo": ammo_icon}
 
 def load_skin(path):
     try:
@@ -483,7 +493,7 @@ def spawn_zombies():
 
 
 def spawn_item():
-    kind = random.choice(["food", "water", "medkit"])
+    kind = random.choice(["food", "water", "medkit", "ammo"])
     while True:
         rect = pygame.Rect(random.randint(0, WORLD_W - ICON), random.randint(0, WORLD_H - ICON), ICON, ICON)
         if rect.collidelist(obstacles) == -1:
@@ -798,20 +808,13 @@ while running:
 
         # F11: Toggle fullscreen/windowed mode
         if event.type == pygame.KEYDOWN and event.key == pygame.K_F11:
+            pygame.display.toggle_fullscreen()
+            is_fullscreen = not is_fullscreen
 
-            if is_fullscreen:
-                screen = pygame.display.set_mode(
-                    (1100, 620),
-                    pygame.RESIZABLE
-                )
-                is_fullscreen = False
-
-            else:
-                screen = pygame.display.set_mode(
-                    (1366, 768),
-                    pygame.FULLSCREEN
-                )
-                is_fullscreen = True
+            if not is_fullscreen:
+                window = Window.from_display_module()
+                window.size = (1100, 620)
+                window.position = (100, 60)
 
                 # Pause and resume
         if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
@@ -842,6 +845,26 @@ while running:
                 flame_locked = False
                 game_over = False
                 won = False
+
+                # Reset the shop
+                coins = 0
+                owned_weapons = ["Pistol"]
+                equipped_weapon = "Pistol"
+
+                # Refill every gun
+                for weapon_name, weapon_data in weapons.items():
+                    weapon_ammo[weapon_name] = {
+                        "magazine": min(weapon_data["ammo"], weapon_data["magazine"]),
+                        "reserve": max(0, weapon_data["ammo"] - weapon_data["magazine"])
+                    }
+
+                # Cancel any reload or shot in progress
+                gun_cooldown = 0
+                reload_timer = 0
+                is_reloading = False
+                muzzle_flash = None
+                player_direction = "down"
+
                 spawn_zombies()
                 items.clear()
 
@@ -883,6 +906,7 @@ while running:
             for weapon_name, rect in shop_weapon_buttons.items():
 
                 if rect.collidepoint(event.pos):
+                    old_weapon = equipped_weapon
 
                     if weapon_name not in owned_weapons:
 
@@ -895,6 +919,11 @@ while running:
 
                     else:
                         equipped_weapon = weapon_name
+
+                    # Cancel the reload if the gun changed
+                    if equipped_weapon != old_weapon:
+                        is_reloading = False
+                        reload_timer = 0
 
     if state == "menu":
         menu_timer += dt
@@ -1168,6 +1197,8 @@ while running:
                     hunger = min(100, hunger + 30)
                 elif item["type"] == "water":
                     thirst = min(100, thirst + 30)
+                elif item["type"] == "ammo":
+                    weapon_ammo[equipped_weapon]["reserve"] += weapons[equipped_weapon]["magazine"]
                 else:
                     health = min(100, health + 30)
                 items.remove(item)
@@ -1315,7 +1346,7 @@ while running:
     card_x = 18
     card_y = 268
     card_w = 200
-    card_h = 65
+    card_h = 115
 
     # Transparent card background
     day_card = pygame.Surface(
@@ -1429,15 +1460,15 @@ while running:
 
     if game_over:
         dead_text = big_font.render("YOU DIED", True, (200, 40, 40))
-        screen.blit(dead_text, (300, 240))
+        screen.blit(dead_text, dead_text.get_rect(center=(WIDTH // 2, HEIGHT // 2 - 40)))
         hint = font.render("Press R to restart", True, (230, 230, 230))
-        screen.blit(hint, (350, 330))
+        screen.blit(hint, hint.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 40)))
 
     if won:
         win_text = big_font.render("YOU SURVIVED!", True, (95, 180, 90))
-        screen.blit(win_text, (180, 240))
+        screen.blit(win_text, win_text.get_rect(center=(WIDTH // 2, HEIGHT // 2 - 40)))
         hint = font.render("Press R to play again", True, (230, 230, 230))
-        screen.blit(hint, (340, 330))
+        screen.blit(hint, hint.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 40)))
 
     # ---------- Pause Menu ----------
     if state == "paused":
