@@ -278,13 +278,13 @@ food_icon = pygame.transform.smoothscale(pygame.image.load("images/food.png").co
 water_icon = pygame.transform.smoothscale(pygame.image.load("images/water.png").convert_alpha(), (ICON, ICON))
 medkit_icon = pygame.transform.smoothscale(pygame.image.load("images/medkit.png").convert_alpha(), (ICON, ICON))
 
-# Ammo box drawn in code, so no image file is needed
-ammo_icon = pygame.Surface((ICON, ICON), pygame.SRCALPHA)
-pygame.draw.rect(ammo_icon, (75, 95, 55), (2, 8, 32, 26), border_radius=4)
-for bx in (7, 15, 23):
-    pygame.draw.rect(ammo_icon, (230, 190, 70), (bx, 3, 6, 18), border_radius=3)
+ammo_icon = pygame.transform.smoothscale(pygame.image.load("images/ammo.png").convert_alpha(), (ICON, ICON))
 
 item_icons = {"food": food_icon, "water": water_icon, "medkit": medkit_icon, "ammo": ammo_icon}
+
+# You Lost screen, fitted to the window without stretching
+lost_img = pygame.image.load("images/you_lost.png").convert_alpha()
+lost_img = pygame.transform.smoothscale(lost_img, lost_img.get_rect().fit(screen.get_rect()).size)
 
 def load_skin(path):
     try:
@@ -1319,6 +1319,10 @@ while running:
 
         flash_angle = -math.degrees(muzzle_flash["angle"]) + 90
 
+        # Extra turn for the pistol image only
+        if equipped_weapon == "Pistol":
+            flash_angle -= 90
+
         rotated_flash = pygame.transform.rotate(
             flash_image,
             flash_angle
@@ -1459,10 +1463,9 @@ while running:
     pygame.draw.circle(screen, (95, 200, 90), (map_x + int(player_x * scale), map_y + int(player_y * scale)), 4)
 
     if game_over:
-        dead_text = big_font.render("YOU DIED", True, (200, 40, 40))
-        screen.blit(dead_text, dead_text.get_rect(center=(WIDTH // 2, HEIGHT // 2 - 40)))
-        hint = font.render("Press R to restart", True, (230, 230, 230))
-        screen.blit(hint, hint.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 40)))
+        screen.blit(dark, (0, 0))
+        screen.blit(lost_img, lost_img.get_rect(center=(WIDTH // 2, HEIGHT // 2)))
+
 
     if won:
         win_text = big_font.render("YOU SURVIVED!", True, (95, 180, 90))
