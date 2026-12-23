@@ -1,6 +1,7 @@
 import pygame
 import random
 import math 
+import json
 from PIL import Image
 
 from pygame._sdl2.video import Window
@@ -370,6 +371,23 @@ weapons = {
 
 owned_weapons = ["Pistol"]
 equipped_weapon = "Pistol"
+
+SAVE_FILE = "save.json"
+
+def save_game():
+    data = {"coins": coins, "owned_weapons": owned_weapons, "equipped_weapon": equipped_weapon}
+    with open(SAVE_FILE, "w") as f:
+        json.dump(data, f)
+
+# Load the last save, if there is one
+try:
+    with open(SAVE_FILE) as f:
+        data = json.load(f)
+    coins = data["coins"]
+    owned_weapons = data["owned_weapons"]
+    equipped_weapon = data["equipped_weapon"]
+except (FileNotFoundError, ValueError, KeyError):
+    pass   # first run or damaged file: keep the defaults
 
 # ---------- Weapon Ammunition ----------
 weapon_ammo = {}
@@ -846,11 +864,6 @@ while running:
                 game_over = False
                 won = False
 
-                # Reset the shop
-                coins = 0
-                owned_weapons = ["Pistol"]
-                equipped_weapon = "Pistol"
-
                 # Refill every gun
                 for weapon_name, weapon_data in weapons.items():
                     weapon_ammo[weapon_name] = {
@@ -924,6 +937,7 @@ while running:
                     if equipped_weapon != old_weapon:
                         is_reloading = False
                         reload_timer = 0
+                    save_game() 
 
     if state == "menu":
         menu_timer += dt
@@ -1223,6 +1237,7 @@ while running:
             day_timer = 0
             day += 1
             coins += 25
+            save_game()
             if day > 30:
                 day = 30
                 won = True
@@ -1518,3 +1533,4 @@ while running:
     pygame.display.flip()
 
 pygame.quit()
+save_game()
