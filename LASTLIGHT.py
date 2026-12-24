@@ -563,6 +563,23 @@ def shoot_weapon():
     start_x = player_x + PLAYER_W / 2
     start_y = player_y + PLAYER_H / 2
 
+    # ---------- Aim Assist ----------
+    facing = angle
+    nearest = weapon["range"]
+
+    for z in zombies:
+        zx = z[0] + SIZE / 2
+        zy = z[1] + SIZE / 2
+        target = math.atan2(zy - start_y, zx - start_x)
+        distance = math.hypot(zx - start_x, zy - start_y)
+
+        # How far the zombie is from where you are facing
+        difference = (target - facing + math.pi) % (2 * math.pi) - math.pi
+
+        if abs(difference) <= math.radians(30) and distance < nearest:
+            nearest = distance
+            angle = target
+
     # Create muzzle flash
     muzzle_flash = {
         "image": weapon_flash_images[equipped_weapon],
@@ -1335,7 +1352,7 @@ while running:
         flash_angle = -math.degrees(muzzle_flash["angle"]) + 90
 
         # Extra turn for the pistol image only
-        if equipped_weapon == "Pistol":
+        if equipped_weapon in ["Pistol", "Assault Rifle", "Shotgun", "Sniper Rifle"]:
             flash_angle -= 90
 
         rotated_flash = pygame.transform.rotate(
